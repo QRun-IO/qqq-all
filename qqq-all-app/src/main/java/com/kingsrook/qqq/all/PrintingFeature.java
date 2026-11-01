@@ -25,10 +25,11 @@ import io.javalin.config.JavalinConfig;
 /*******************************************************************************
  ** The printing qbit in the enterprise profile ("printing" feature): print
  ** devices, printers and jobs on their own H2 file database under the data
- ** directory, the native printing extension (printing 2.0.0, realtime-v1) and
- ** its device WebSocket, and a Print action on person, order and customer
- ** records. A print agent (qqq-print-agent's virtual file printer for local
- ** testing) enrolls against it and pulls the jobs.
+ ** directory, the native printing extension (printing 2.1, realtime-v1) and
+ ** its device WebSocket, Print on every table (record sheets), and the
+ ** table-list and text prints the terminal clients use for Ctrl+P. A print
+ ** agent (qqq-print-agent's virtual file printer for local testing) enrolls
+ ** against it and pulls the jobs.
  **
  ** The printing tenant is QQQ_ALL_PRINTING_TENANT (default core:admin, the user
  ** id every enterprise mock session carries in its printing_tenant key).
@@ -36,7 +37,6 @@ import io.javalin.config.JavalinConfig;
 final class PrintingFeature
 {
    static final String BACKEND = "printing";
-   static final List<String> PRINTABLE_TABLES = List.of("person", "order", "customer");
 
    private static PrintingService service;
 
@@ -75,13 +75,13 @@ final class PrintingFeature
          .withDatabaseName(directory.resolve("printing").toString()).withUsername("sa").withPassword("").withJdbcUrl(jdbcUrl(directory)));
       new PrintingQBitProducer().withConfig(new PrintingQBitConfig().withBackendName(BACKEND).withService(printing)
          .withSchedulerName("demoScheduler")).produce(instance, "printing");
-      for(String table : PRINTABLE_TABLES)
-      {
-         if(instance.getTable(table) != null)
-         {
-            PrintingRecordProcesses.register(instance, table);
-         }
-      }
+      //////////////////////////////////////////////////////////////////////
+      // printing is the last feature, so every table is in the instance: //
+      // Print on all of them (record sheets), plus the table-list and    //
+      // text prints the qbit always registers                            //
+      //////////////////////////////////////////////////////////////////////
+      List<String> printable = PrintingRecordProcesses.registerAll(instance);
+      System.out.println("[enterprise] printing: Print on " + printable.size() + " tables");
       QJavalinMetaData.ofOrWithNew(instance).withAdditionalRouteProviderReference(new QCodeReference(RealtimeRoutes.class));
    }
 
