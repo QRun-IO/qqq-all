@@ -351,6 +351,8 @@ final class EnterpriseFeatures
             .withRealtime("realtime", "local", "qqq-all")).produce(i).addSelfToInstance(i));
       }
 
+      features.put("printing", PrintingFeature::add);
+
       Set<String> excluded = excluded();
       for(Map.Entry<String, Feature> entry : features.entrySet())
       {

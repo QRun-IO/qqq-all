@@ -71,6 +71,7 @@
       <dependency><groupId>com.kingsrook.qbits</groupId><artifactId>qbit-slack</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
       <dependency><groupId>com.kingsrook.qbits</groupId><artifactId>qbit-sql-workbench</artifactId><version>1.0.0-SNAPSHOT</version></dependency>
       <dependency><groupId>com.kingsrook.qbits</groupId><artifactId>qbit-worm-audit</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
+      <dependency><groupId>com.kingsrook.qbits</groupId><artifactId>qbit-printing</artifactId><version>0.3.1-SNAPSHOT</version></dependency>
       <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>
       <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId></dependency>
       <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId></dependency>
