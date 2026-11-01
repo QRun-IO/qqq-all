@@ -101,9 +101,14 @@ public final class QqqAllApplication extends AbstractQQQApplication
          .withName("mock").withType(QAuthenticationType.MOCK)
          .withCustomizer(new QCodeReference(DemoUsers.class)));
 
+      ////////////////////////////////////////////////////////////////////////
+      // QUERY_STATISTICS feeds qbit-db-performance's H2 statement panels   //
+      // (H2 keeps 100 statements by default, too few for this instance)    //
+      ////////////////////////////////////////////////////////////////////////
       instance.addBackend(new RDBMSBackendMetaData()
          .withName("h2").withVendor("h2").withHostName("file")
-         .withDatabaseName(CoreData.h2DatabaseName(dataDirectory)).withUsername("sa"));
+         .withDatabaseName(CoreData.h2DatabaseName(dataDirectory)).withUsername("sa")
+         .withJdbcUrl("jdbc:h2:file:" + CoreData.h2DatabaseName(dataDirectory) + ";MODE=MySQL;DB_CLOSE_DELAY=-1;QUERY_STATISTICS=TRUE;QUERY_STATISTICS_MAX_ENTRIES=1000"));
       instance.addBackend(new SQLiteBackendMetaData().withName("sqlite")
          .withPath(CoreData.sqlitePath(dataDirectory).toAbsolutePath().toString()));
       instance.addBackend(new FilesystemBackendMetaData().withName("files")
