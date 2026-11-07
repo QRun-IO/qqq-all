@@ -148,11 +148,11 @@ class SmokeTest(unittest.TestCase):
         pom = ET.parse(ROOT / "qqq-all-app" / "pom.xml")
         final_name = pom.findtext(".//{http://maven.apache.org/POM/4.0.0}build/"
                                   "{http://maven.apache.org/POM/4.0.0}finalName")
-        # The shared all profile owns the smoke command; this repository owns
-        # the Maven artifact it consumes. Keep that cross-repository contract.
+        # CI smokes the exact jar Maven builds; keep the build output and the
+        # CI smoke command on the same artifact path.
         self.assertEqual("qqq-all-app", final_name)
-        manifest = (ROOT / ".qqq-ci.yml").read_text()
-        self.assertRegex(manifest, r"(?m)^profile: all$")
+        workflow = (ROOT / ".gitea" / "workflows" / "build.yaml").read_text()
+        self.assertIn("python3 scripts/run_core_smoke.py qqq-all-app/target/qqq-all-app.jar", workflow)
 
 
     def test_standalone_full_smoke_requires_explicit_search_endpoint(self):
