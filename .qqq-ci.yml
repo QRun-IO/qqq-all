@@ -1,6 +1,0 @@
-profile: all
-orb_version: '0.8'
-default_branch: develop
-publish:
-  snapshot: true
-publish_context: qqq-maven-registry-credentials
