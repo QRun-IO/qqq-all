@@ -11,7 +11,9 @@ jobs:
       # core jar smoked over HTTP. The Dockerfile copies that verified jar.
       prebuild: |
         set -euo pipefail
-        apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 > /dev/null
+        # The smoke scripts need Python 3 (stdlib only); the job image has none and no root for apt.
+        (mkdir -p /tmp/python && cd /tmp/python           && curl -fsSLo python.tgz https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.12.15%2B20261013-x86_64-unknown-linux-gnu-install_only.tar.gz           && echo "5d546fc004fc2435fa142eb8f42ed8de5eb4725963dc22f7e6671014a80eb560  python.tgz" | sha256sum -c -           && tar -xzf python.tgz --strip-components=1 && rm python.tgz)
+        export PATH=/tmp/python/bin:$PATH
         python3 -m unittest discover -s scripts -p 'test_*.py' -v
         mvn verify
         python3 scripts/run_core_smoke.py qqq-all-app/target/qqq-all-app.jar
