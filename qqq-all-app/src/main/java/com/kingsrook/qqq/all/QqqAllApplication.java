@@ -168,6 +168,7 @@ public final class QqqAllApplication extends AbstractQQQApplication
          {
             EnterpriseFeatures.add(instance, "h2", httpPort);
          }
+         DemoQBits.guardWebhooksHealthWidget(instance);
          DemoUsers.protectDemoTables(instance);
          QJavalinMetaData.ofOrWithNew(instance)
             .withAdditionalRouteProviderReference(new QCodeReference(DemoOrderWebhookReceiver.class));

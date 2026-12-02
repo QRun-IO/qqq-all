@@ -107,6 +107,27 @@ class SmokeClient:
     def json(self, path, body=None):
         return json.loads(self.request(path, body))
 
+    def form(self, path, fields=None, expected_status=200):
+        """POST url-encoded form fields (the /qqq/v1 process routes take forms, not JSON)."""
+        data = urllib.parse.urlencode(fields or {}).encode()
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        if self.session_id:
+            headers["Cookie"] = "sessionId=" + self.session_id
+        request = urllib.request.Request(self.base_url + path, data=data, method="POST", headers=headers)
+        try:
+            with self.opener.open(request, timeout=60) as response:
+                if response.status != expected_status:
+                    raise AssertionError(f"{path}: HTTP {response.status}")
+                return json.loads(response.read() or b"null")
+        except urllib.error.HTTPError as error:
+            status = error.code
+            try:
+                if status == expected_status:
+                    return None
+            finally:
+                error.close()
+            raise AssertionError(f"{path}: HTTP {status}") from None
+
     def records(self, table):
         result = self.json(f"/qqq/v1/table/{table}/query", {})
         records = result.get("records")
@@ -178,11 +199,10 @@ def check_tables(client, tables, require_seed=True):
 def trigger_order(client):
     before = {record.get("values", {}).get("id") for record in client.records("processTrace")}
     marker = "SMOKE-" + uuid.uuid4().hex[:12]
-    response = client.json("/data/order/", {
+    response = client.json("/qqq/v1/table/order", {
         "orderNo": marker, "customerId": 1, "status": "NEW"
     })
-    inserted = response.get("records", [])
-    order_id = inserted[0].get("values", {}).get("id") if inserted else None
+    order_id = (response.get("record") or {}).get("values", {}).get("id")
     if not order_id:
         raise AssertionError("order insert did not return an ID")
     return before, order_id, marker
@@ -215,19 +235,23 @@ def check_runtime_features(client, can_calculate=True):
     records = client.records("apiCatalog")
     if [record.get("values", {}).get("id") for record in records] != [101, 102, 103]:
         raise AssertionError("API catalog did not traverse all pages")
-    record = client.json("/data/apiCatalog/103")
-    if record.get("values", {}).get("name") != "Shipping Box":
+    record = client.json("/qqq/v1/table/apiCatalog/103")
+    if (record.get("record") or {}).get("values", {}).get("name") != "Shipping Box":
         raise AssertionError("API catalog get returned incorrect record")
     client.require_record("demoNote", "text", "Transient demo note")
-    path = "/processes/calculateOrderTotal/run?quantity=3&unitPriceCents=1250"
+    path = "/qqq/v1/processes/calculateOrderTotal"
     if can_calculate:
-        result = client.json(path, {})
+        started = client.form(path + "/init")
+        if started.get("nextStep") != "input" or not started.get("processUUID"):
+            raise AssertionError("JavaScript calculation did not stop at its input form")
+        result = client.form(f"{path}/{started['processUUID']}/step/input",
+                             {"values": json.dumps({"quantity": 3, "unitPriceCents": 1250})})
         if result.get("values", {}).get("totalCents") != 3750:
             raise AssertionError("JavaScript calculation returned incorrect total")
     else:
-        client.request(path, {}, expected_status=403)
-        client.request("/data/demoNote/1", {"text": "forbidden"}, method="PATCH", expected_status=403)
-    client.request("/data/apiCatalog/", {"id": 999, "name": "forbidden"}, expected_status=403)
+        client.form(path + "/init", expected_status=403)
+        client.request("/qqq/v1/table/demoNote/1", {"text": "forbidden"}, method="PATCH", expected_status=403)
+    client.request("/qqq/v1/table/apiCatalog", {"id": 999, "name": "forbidden"}, expected_status=403)
     print("API catalog, transient memory, JavaScript permissions: OK")
 
 
@@ -280,7 +304,7 @@ def oidc_login(client, keycloak_url, username, password):
         parameters = urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)
         if parameters.get("state") != [state] or not parameters.get("code"):
             raise AssertionError("OIDC callback did not contain a valid code and state")
-        result = client.json("/manageSession", {
+        result = client.json("/qqq/v1/manageSession", {
             "code": parameters["code"][0], "redirectUri": callback, "codeVerifier": verifier
         })
         require_oidc_session(client, result)
@@ -301,8 +325,13 @@ def http_query_index(search_url, index_name, query):
 
 
 def check_quick_search(client, query_index, index_name, timeout):
-    result = client.json("/processes/quickSearchFullReindex/run", {})
-    if result.get("exception"):
+    # The UI API stops at the process's input form; a blank table rebuilds every table.
+    path = "/qqq/v1/processes/quickSearchFullReindex"
+    result = client.form(path + "/init", {"stepTimeoutMillis": "60000"})
+    if result.get("nextStep") == "input" and result.get("processUUID"):
+        result = client.form(f"{path}/{result['processUUID']}/step/input",
+                             {"values": "{}", "stepTimeoutMillis": "60000"})
+    if result.get("type") == "ERROR" or result.get("error"):
         raise AssertionError("quick-search reindex failed")
 
     def finds_customer():

@@ -23,7 +23,7 @@ cd qqq-all
 mvn -B verify
 ```
 
-qqq-all tracks the QQQ version. Until QQQ 4.1 ships, the build uses `4.1.0-SNAPSHOT` artifacts from the [Sonatype Central snapshot repository](https://central.sonatype.com/repository/maven-snapshots/), which the parent `pom.xml` already declares.
+qqq-all tracks the QQQ version. Until QQQ 4.1 ships, the build uses the QQQ 4.1.0 release candidates (and the matching Next and qbit release candidates) from the QRun-IO Gitea Maven registry (`https://git.kof22.com/api/packages/QRun-IO/maven`), which the parent `pom.xml` already declares. The application itself stays on `4.1.0-SNAPSHOT`.
 
 ## Contribution Checklist
 

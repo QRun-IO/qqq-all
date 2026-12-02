@@ -10,6 +10,9 @@ import java.nio.file.Path;
 import java.util.Set;
 import java.util.stream.Collectors;
 import com.kingsrook.qbits.quicksearch.QuickSearchQBitConfig;
+import com.kingsrook.qbits.webhooks.metadata.WebhooksTables;
+import com.kingsrook.qbits.webhooks.permissions.WebhooksPermissions;
+import com.kingsrook.qbits.webhooks.processes.WebhooksProcesses;
 import com.kingsrook.qqq.backend.core.actions.permissions.PermissionsHelper;
 import com.kingsrook.qqq.backend.core.actions.permissions.TablePermissionSubType;
 import com.kingsrook.qqq.backend.core.context.QContext;
@@ -17,6 +20,7 @@ import com.kingsrook.qqq.backend.core.exceptions.QPermissionDeniedException;
 import com.kingsrook.qqq.backend.core.instances.QInstanceValidator;
 import com.kingsrook.qqq.backend.core.model.actions.processes.RunProcessInput;
 import com.kingsrook.qqq.backend.core.model.actions.tables.query.QueryInput;
+import com.kingsrook.qqq.backend.core.model.actions.tables.update.UpdateInput;
 import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldType;
 import com.kingsrook.qqq.backend.module.rdbms.model.metadata.RDBMSTableBackendDetails;
@@ -44,7 +48,7 @@ class FullQBitsTest
       Set<String> artifacts = instance.getQBits().values().stream()
          .map(qbit -> qbit.getArtifactId()).collect(Collectors.toSet());
       assertTrue(artifacts.containsAll(Set.of("quick-search", "user-role-permissions",
-         "customizable-table-views", "standard-process-trace", "webhooks", "workflows",
+         "customizable-table-views", "standard-process-trace", "qbit-webhooks", "workflows",
          "qbit-geo-data", "sftp-data-integration")));
       assertNotNull(instance.getApp("quickSearchAdmin"));
       assertNotNull(instance.getProcess("quickSearchFullReindex"));
@@ -60,20 +64,20 @@ class FullQBitsTest
          .anyMatch(sql -> sql.startsWith("CREATE TABLE IF NOT EXISTS \"scheduled_job\"")
             && sql.contains("\"create_date\" TIMESTAMP")));
       assertTrue(DemoQBitData.postgresSchemaStatements(instance).stream()
-         .anyMatch(sql -> sql.startsWith("CREATE TABLE IF NOT EXISTS \"webhook_subscription\"")
-            && sql.contains("\"webhook_event_type_name\" VARCHAR(4000)")));
+         .anyMatch(sql -> sql.startsWith("CREATE TABLE IF NOT EXISTS \"webhooks_subscription\"")
+            && sql.contains("\"event_type_name\" VARCHAR(4000)")));
       assertFalse(DemoQBitData.postgresSchemaStatements(instance).stream()
          .anyMatch(sql -> sql.contains("\"user_session\"") || sql.contains("\"warehouse_customer\"")));
-      for(String tableName : Set.of("webhook", "webhookSubscription", "webhookEvent",
-         "webhookEventContent", "webhookEventSendLog", "scheduledJob", "scheduledJobParameter"))
+      for(String tableName : Set.of("scheduledJob", "scheduledJobParameter"))
       {
          assertEquals(PermissionLevel.READ_INSERT_EDIT_DELETE_PERMISSIONS,
             instance.getTable(tableName).getPermissionRules().getLevel(), tableName);
       }
-      for(String processName : Set.of("SendWebhookEvent", "SendTestEventToWebhook", "ManageWebhookHealth"))
+      for(String tableName : Set.of(WebhooksTables.ENDPOINT, WebhooksTables.SUBSCRIPTION, WebhooksTables.DELIVERY,
+         WebhooksTables.ATTEMPT, WebhooksTables.SECRET))
       {
-         assertEquals(PermissionLevel.HAS_ACCESS_PERMISSION,
-            instance.getProcess(processName).getPermissionRules().getLevel(), processName);
+         assertEquals("webhooks", instance.getTable(tableName).getPermissionRules().getPermissionBaseName(), tableName);
+         assertNotNull(instance.getTable(tableName).getPermissionRules().getCustomPermissionChecker(), tableName);
       }
       QuickSearchQBitConfig search = (QuickSearchQBitConfig) instance.getQBits().values().stream()
          .filter(qbit -> "quick-search".equals(qbit.getArtifactId())).findFirst().orElseThrow().getConfig();
@@ -87,16 +91,17 @@ class FullQBitsTest
    {
       QInstance instance = new FullProfileApplication(dataDirectory,
          FullProfileSettings.from(FullProfileTest.environment())).defineQInstance();
-      QSession viewer = new QSession().withPermissions("webhook.read", "webhookSubscription.read");
+      QSession viewer = new QSession().withPermissions(WebhooksPermissions.HAS_ACCESS, WebhooksPermissions.VIEW);
       QContext.init(instance, viewer);
       try
       {
-         assertFalse(PermissionsHelper.hasTablePermission(new QueryInput("webhook"),
-            "webhook", TablePermissionSubType.EDIT));
-         assertFalse(PermissionsHelper.hasTablePermission(new QueryInput("webhookSubscription"),
-            "webhookSubscription", TablePermissionSubType.EDIT));
+         PermissionsHelper.checkTablePermissionThrowing(new QueryInput(WebhooksTables.ENDPOINT), TablePermissionSubType.READ);
+         assertThrows(QPermissionDeniedException.class, () -> PermissionsHelper.checkTablePermissionThrowing(
+            new UpdateInput(WebhooksTables.ENDPOINT), TablePermissionSubType.EDIT));
+         assertThrows(QPermissionDeniedException.class, () -> PermissionsHelper.checkTablePermissionThrowing(
+            new UpdateInput(WebhooksTables.SUBSCRIPTION), TablePermissionSubType.EDIT));
          assertThrows(QPermissionDeniedException.class,
-            () -> PermissionsHelper.checkProcessPermissionThrowing(new RunProcessInput(), "SendWebhookEvent"));
+            () -> PermissionsHelper.checkProcessPermissionThrowing(new RunProcessInput(), WebhooksProcesses.SEND_TEST));
       }
       finally
       {
@@ -109,16 +114,13 @@ class FullQBitsTest
    {
       QInstance instance = new FullProfileApplication(dataDirectory,
          FullProfileSettings.from(FullProfileTest.environment())).defineQInstance();
-      QSession admin = new QSession().withPermissions("webhook.edit", "webhookSubscription.edit",
-         "SendWebhookEvent.hasAccess");
+      QSession admin = new QSession().withPermissions(WebhooksPermissions.HAS_ACCESS, WebhooksPermissions.MANAGE);
       QContext.init(instance, admin);
       try
       {
-         assertTrue(PermissionsHelper.hasTablePermission(new QueryInput("webhook"),
-            "webhook", TablePermissionSubType.EDIT));
-         assertTrue(PermissionsHelper.hasTablePermission(new QueryInput("webhookSubscription"),
-            "webhookSubscription", TablePermissionSubType.EDIT));
-         PermissionsHelper.checkProcessPermissionThrowing(new RunProcessInput(), "SendWebhookEvent");
+         PermissionsHelper.checkTablePermissionThrowing(new UpdateInput(WebhooksTables.ENDPOINT), TablePermissionSubType.EDIT);
+         PermissionsHelper.checkTablePermissionThrowing(new UpdateInput(WebhooksTables.SUBSCRIPTION), TablePermissionSubType.EDIT);
+         PermissionsHelper.checkProcessPermissionThrowing(new RunProcessInput(), WebhooksProcesses.SEND_TEST);
       }
       finally
       {

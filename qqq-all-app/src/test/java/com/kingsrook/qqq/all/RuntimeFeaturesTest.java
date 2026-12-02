@@ -7,9 +7,7 @@
 package com.kingsrook.qqq.all;
 
 import java.net.ServerSocket;
-import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.List;
@@ -89,11 +87,9 @@ class RuntimeFeaturesTest
       try(CoreRuntime runtime = CoreRuntime.launch(directory, port); HttpClient client = HttpClient.newHttpClient())
       {
          assertNotNull(runtime.getLauncher().getQInstance().getProcess("calculateOrderTotal"));
-         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port
-            + "/processes/calculateOrderTotal/run?quantity=3&unitPriceCents=1250"))
-            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}"));
-         assertEquals(403, client.send(request.header("Cookie", "sessionId=" + DemoUsers.DEMO_SESSION).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
-         var allowed = client.send(request.setHeader("Cookie", "sessionId=" + DemoUsers.ADMIN_SESSION).build(), HttpResponse.BodyHandlers.ofString());
+         String base = "http://127.0.0.1:" + port;
+         assertEquals(403, V1Processes.calculateOrderTotal(client, base, DemoUsers.DEMO_SESSION, 3, 1250).statusCode());
+         var allowed = V1Processes.calculateOrderTotal(client, base, DemoUsers.ADMIN_SESSION, 3, 1250);
          assertEquals(200, allowed.statusCode(), allowed.body());
          assertEquals(3750, new org.json.JSONObject(allowed.body()).getJSONObject("values").getInt("totalCents"));
       }
