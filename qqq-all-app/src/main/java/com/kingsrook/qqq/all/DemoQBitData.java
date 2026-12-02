@@ -81,10 +81,10 @@ final class DemoQBitData
                   + " (" + String.join(", ", columns) + ")");
             }
          }
-         statement.execute("MERGE INTO shipping_country (id, name, alpha2_code) KEY (id) VALUES (1, 'United States', 'US')");
-         statement.execute("MERGE INTO shipping_stateProvince (id, name, country_id) KEY (id) VALUES (1, 'Illinois', 1)");
-         statement.execute("MERGE INTO shipping_city (id, name, state_province_id, latitude, longitude) KEY (id) "
-            + "VALUES (1, 'Chicago', 1, 41.8781, -87.6298)");
+         statement.execute("MERGE INTO shipping_country (id, name, alpha2_code, is_active) KEY (id) VALUES (1, 'United States', 'US', true)");
+         statement.execute("MERGE INTO shipping_stateProvince (id, name, code, country_id, is_active) KEY (id) VALUES (1, 'Illinois', 'IL', 1, true)");
+         statement.execute("MERGE INTO shipping_city (id, name, state_province_id, latitude, longitude, is_active) KEY (id) "
+            + "VALUES (1, 'Chicago', 1, 41.8781, -87.6298, true)");
          statement.execute("MERGE INTO address (id, customer_id, line1, city_id) KEY (id) "
             + "VALUES (1, 1, '1 Demo Street', 1)");
          statement.execute("MERGE INTO customizable_table (id, table_name, is_active, default_table_view_id) KEY (id) "
@@ -102,11 +102,27 @@ final class DemoQBitData
          statement.execute("MERGE INTO workflow_step (id, workflow_revision_id, step_no, workflow_step_type_name, summary, input_values_json) "
             + "KEY (id) VALUES (1, 1, 1, 'updateInputRecordField', 'Mark order reviewed', "
             + "'{\"fieldName\":\"status\",\"value\":\"REVIEWED\"}')");
-         statement.execute("MERGE INTO webhook (id, name, url, active_status_id, health_status_id) KEY (id) "
-            + "VALUES (1, 'Local Order Receiver', 'http://127.0.0.1:" + port + "/demo/order-webhook', 1, 1)");
-         statement.execute("MERGE INTO webhook_subscription (id, webhook_id, webhook_event_type_name, "
-            + "active_status_id, api_name, api_version, create_date) KEY (id) "
-            + "VALUES (1, 1, 'orderStored', 1, 'none', 'none', CURRENT_TIMESTAMP)");
+         ///////////////////////////////////////////////////////////////////////
+         // qbit-webhooks 1.x relies on these unique keys (docs/ddl): one       //
+         // delivery per event and endpoint, and one claim per attempt number  //
+         ///////////////////////////////////////////////////////////////////////
+         statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS webhooks_endpoint_name_uk ON webhooks_endpoint (name)");
+         statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS webhooks_delivery_dedup_key_uk ON webhooks_delivery (dedup_key)");
+         statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS webhooks_delivery_event_id_uk ON webhooks_delivery (event_id)");
+         statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS webhooks_delivery_attempt_uk "
+            + "ON webhooks_delivery_attempt (delivery_id, attempt_number)");
+         ///////////////////////////////////////////////////////////////////////
+         // the local receiver is unsigned plain http on loopback: the demo    //
+         // endpoint allows unsigned delivery and allowlists 127.0.0.1         //
+         ///////////////////////////////////////////////////////////////////////
+         statement.execute("MERGE INTO webhooks_endpoint (id, name, url, active_status, health_status, serial_delivery, "
+            + "allow_unsigned, allow_internal_targets, internal_allowlist, consecutive_failures, probation_failures, "
+            + "create_date, modify_date) KEY (id) "
+            + "VALUES (1, 'Local Order Receiver', 'http://127.0.0.1:" + port + "/demo/order-webhook', 'ACTIVE', 'HEALTHY', "
+            + "false, true, true, '127.0.0.1', 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+         statement.execute("MERGE INTO webhooks_subscription (id, endpoint_id, event_type_name, active_status, "
+            + "detail_level, create_date, modify_date) KEY (id) "
+            + "VALUES (1, 1, 'orderStored', 'ACTIVE', 'FULL', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
       }
    }
 

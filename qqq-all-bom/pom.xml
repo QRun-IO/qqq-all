@@ -17,18 +17,20 @@
    <description>One tested version set for QQQ, the ESB, the Next dashboard, the included qBits, JDBC drivers, and broker clients.</description>
 
    <properties>
-      <qqq.version>4.1.0-SNAPSHOT</qqq.version>
-      <qqq-frontend-next.version>1.0.0-RC.8</qqq-frontend-next.version>
+      <qqq.version>4.1.0-RC.40</qqq.version>
+      <qqq-frontend-next.version>1.0.0-RC.45</qqq-frontend-next.version>
+      <!-- Not served by qqq-all; qbit-workflows brings it in at compile scope, so pin the wave's release. -->
+      <qqq-frontend-material-dashboard.version>0.42.0-RC.3</qqq-frontend-material-dashboard.version>
 
-      <!-- qBits: develop builds on qbit-build-parent 2.0.0; none has a release on that parent yet. -->
-      <qbit-quick-search.version>0.2.1-SNAPSHOT</qbit-quick-search.version>
-      <qbit-user-role-permissions.version>0.33.0-SNAPSHOT</qbit-user-role-permissions.version>
-      <qbit-customizable-table-views.version>0.5.0-SNAPSHOT</qbit-customizable-table-views.version>
-      <qbit-standard-process-trace.version>0.3.0-SNAPSHOT</qbit-standard-process-trace.version>
-      <qbit-webhooks.version>0.4.0-SNAPSHOT</qbit-webhooks.version>
-      <qbit-workflows.version>0.114.0-SNAPSHOT</qbit-workflows.version>
-      <qbit-geo-data.version>0.2.0-SNAPSHOT</qbit-geo-data.version>
-      <qbit-sftp-data-integration.version>0.4.0-SNAPSHOT</qbit-sftp-data-integration.version>
+      <!-- qBits: unified QQQ 4.1.0-RC.40 wave release candidates (qbit-build-parent 2.3.0-RC.1). -->
+      <qbit-quick-search.version>1.1.0-RC.18</qbit-quick-search.version>
+      <qbit-user-role-permissions.version>0.33.0-RC.3</qbit-user-role-permissions.version>
+      <qbit-customizable-table-views.version>0.5.0-RC.3</qbit-customizable-table-views.version>
+      <qbit-standard-process-trace.version>0.3.0-RC.4</qbit-standard-process-trace.version>
+      <qbit-webhooks.version>1.0.0-RC.8</qbit-webhooks.version>
+      <qbit-workflows.version>0.114.0-RC.2</qbit-workflows.version>
+      <qbit-geo-data.version>0.3.0-RC.3</qbit-geo-data.version>
+      <qbit-sftp-data-integration.version>0.6.0-RC.2</qbit-sftp-data-integration.version>
 
       <!-- The versions qqq 4.1 builds and tests its backend modules and qqq-esb with. -->
       <postgresql.version>42.7.12</postgresql.version>
@@ -60,6 +62,7 @@
                                  <regex>^\Q${revision}\E$</regex>
                               </requireProperty>
                               <requireProperty><property>qqq-frontend-next.version</property><regex>^[0-9]+[.][0-9]+[.][0-9]+(-RC[.][1-9][0-9]*)?$</regex></requireProperty>
+                              <requireProperty><property>qqq-frontend-material-dashboard.version</property><regex>^[0-9]+[.][0-9]+[.][0-9]+(-RC[.][1-9][0-9]*)?$</regex></requireProperty>
                               <requireProperty><property>qbit-quick-search.version</property><regex>^[0-9]+[.][0-9]+[.][0-9]+(-RC[.][1-9][0-9]*)?$</regex></requireProperty>
                               <requireProperty><property>qbit-user-role-permissions.version</property><regex>^[0-9]+[.][0-9]+[.][0-9]+(-RC[.][1-9][0-9]*)?$</regex></requireProperty>
                               <requireProperty><property>qbit-customizable-table-views.version</property><regex>^[0-9]+[.][0-9]+[.][0-9]+(-RC[.][1-9][0-9]*)?$</regex></requireProperty>
@@ -100,6 +103,11 @@
             <groupId>com.kingsrook.qqq</groupId>
             <artifactId>qqq-frontend-next</artifactId>
             <version>${qqq-frontend-next.version}</version>
+         </dependency>
+         <dependency>
+            <groupId>com.kingsrook.qqq</groupId>
+            <artifactId>qqq-frontend-material-dashboard</artifactId>
+            <version>${qqq-frontend-material-dashboard.version}</version>
          </dependency>
 
          <!-- qBits -->

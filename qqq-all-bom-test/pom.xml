@@ -147,6 +147,11 @@
          <artifactId>qqq-frontend-next</artifactId>
          <scope>test</scope>
       </dependency>
+      <dependency>
+         <groupId>com.kingsrook.qqq</groupId>
+         <artifactId>qqq-frontend-material-dashboard</artifactId>
+         <scope>test</scope>
+      </dependency>
 
       <!-- qBits -->
       <dependency>

@@ -13,6 +13,7 @@ import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,8 +43,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        if self.path == "/data/apiCatalog/103":
-            return self.send_json({"values": {"id": 103, "name": "Shipping Box"}})
+        if self.path == "/qqq/v1/table/apiCatalog/103":
+            return self.send_json({"record": {"values": {"id": 103, "name": "Shipping Box"}}})
         if self.path == "/health":
             return self.send_json({"status": "UP"})
         if self.path == "/":
@@ -63,19 +64,29 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if self.path == "/data/apiCatalog/":
+        raw = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.headers.get("Content-Type") == "application/x-www-form-urlencoded":
+            form = urllib.parse.parse_qs(raw.decode())
+            if self.path.startswith("/qqq/v1/processes/calculateOrderTotal/"):
+                if "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" not in self.headers.get("Cookie", ""):
+                    return self.send_error(403)
+                if self.path.endswith("/init"):
+                    return self.send_json({"type": "COMPLETE", "processUUID": "calc-1", "nextStep": "input", "values": {}})
+                if self.path == "/qqq/v1/processes/calculateOrderTotal/calc-1/step/input":
+                    values = json.loads(form["values"][0])
+                    total = values["quantity"] * values["unitPriceCents"]
+                    return self.send_json({"type": "COMPLETE", "processUUID": "calc-1", "nextStep": "result",
+                                           "values": {**values, "totalCents": total}})
+            return self.send_error(404)
+        body = json.loads(raw)
+        if self.path == "/qqq/v1/table/apiCatalog":
             return self.send_error(403)
-        if self.path.startswith("/processes/calculateOrderTotal/run"):
-            if "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" not in self.headers.get("Cookie", ""):
-                return self.send_error(403)
-            return self.send_json({"values": {"totalCents": 3750}})
-        if self.path == "/data/order/":
+        if self.path == "/qqq/v1/table/order":
             assert body["orderNo"].startswith("SMOKE-")
             type(self).orders += 1
             type(self).trace_order_id = 100 + self.orders
             type(self).inserted_marker = body["orderNo"]
-            return self.send_json({"records": [{"values": {"id": 100 + self.orders}}]})
+            return self.send_json({"record": {"values": {"id": 100 + self.orders}}})
         if self.path.startswith("/qqq/v1/table/") and self.path.endswith("/query"):
             table = self.path.split("/")[4]
             if table == "apiCatalog":
@@ -101,7 +112,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_PATCH(self):
-        if self.path == "/data/demoNote/1":
+        if self.path == "/qqq/v1/table/demoNote/1":
             return self.send_error(403)
         self.send_error(404)
 
@@ -129,7 +140,8 @@ class SmokeTest(unittest.TestCase):
     def test_wrong_javascript_result_fails(self):
         client = mock.Mock()
         client.records.return_value = [{"values": {"id": value}} for value in (101, 102, 103)]
-        client.json.side_effect = [{"values": {"name": "Shipping Box"}}, {"values": {"totalCents": 3749}}]
+        client.json.side_effect = [{"record": {"values": {"name": "Shipping Box"}}}]
+        client.form.side_effect = [{"processUUID": "calc-1", "nextStep": "input"}, {"values": {"totalCents": 3749}}]
         with self.assertRaisesRegex(AssertionError, "incorrect total"):
             check_runtime_features(client)
 
@@ -405,11 +417,11 @@ class SmokeTest(unittest.TestCase):
             trace_order_id = 999
 
             def do_POST(self):
-                if self.path == "/data/order/":
+                if self.path == "/qqq/v1/table/order":
                     body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                     assert body["orderNo"].startswith("SMOKE-")
                     type(self).orders += 1
-                    return self.send_json({"records": [{"values": {"id": 101}}]})
+                    return self.send_json({"record": {"values": {"id": 101}}})
                 return super().do_POST()
 
         server = SmokeServer(("127.0.0.1", 0), WrongOrderTrace)

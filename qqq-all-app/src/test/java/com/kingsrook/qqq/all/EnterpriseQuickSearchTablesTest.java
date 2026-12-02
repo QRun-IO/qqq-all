@@ -53,7 +53,7 @@ class EnterpriseQuickSearchTablesTest
       assertEquals(List.of("name", "email"), tables.get("customer").stream().sorted((a, b) -> a.equals("name") ? -1 : 1).toList());
       assertTrue(tables.get("shipping_stateProvince").contains("name"));
       assertEquals(List.of("name", "description"), tables.get("countryState"));
-      assertFalse(tables.containsKey("webhook"), "QBit admin tables on h2 stay out");
+      assertFalse(tables.containsKey("webhooks_endpoint"), "QBit admin tables on h2 stay out");
       assertFalse(tables.containsKey("product"), "the filesystem product table is not a demo search table");
    }
 }

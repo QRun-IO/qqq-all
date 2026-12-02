@@ -74,10 +74,8 @@ class CoreJarIT
                var records = new org.json.JSONObject(result.body()).getJSONArray("records");
                assertEquals(table.equals("apiCatalog") ? 3 : 1, records.length());
             }
-            var calculation = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port
-               + "/processes/calculateOrderTotal/run?quantity=3&unitPriceCents=1250"))
-               .header("Cookie", "sessionId=" + DemoUsers.ADMIN_SESSION).header("Content-Type", "application/json")
-               .POST(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString());
+            var calculation = V1Processes.calculateOrderTotal(client, "http://127.0.0.1:" + port,
+               DemoUsers.ADMIN_SESSION, 3, 1250);
             assertEquals(200, calculation.statusCode(), calculation.body());
             assertEquals(3750, new org.json.JSONObject(calculation.body()).getJSONObject("values").getInt("totalCents"));
          }
@@ -141,10 +139,10 @@ class CoreJarIT
             assertEquals(java.util.List.of(101, 102, 103).get(skip), page.getJSONObject(0).getJSONObject("values").getInt("id"));
          }
          assertEquals(0, catalogQuery(client, base, "{\"filter\":{\"skip\":3,\"limit\":1}}").length());
-         var get = client.send(HttpRequest.newBuilder(base.resolve("data/apiCatalog/103"))
+         var get = client.send(HttpRequest.newBuilder(base.resolve("qqq/v1/table/apiCatalog/103"))
             .timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
          assertEquals(200, get.statusCode(), get.body());
-         assertEquals("Shipping Box", new org.json.JSONObject(get.body()).getJSONObject("values").getString("name"));
+         assertEquals("Shipping Box", new org.json.JSONObject(get.body()).getJSONObject("record").getJSONObject("values").getString("name"));
       }
       finally
       {

@@ -6,23 +6,24 @@
  */
 package com.kingsrook.qqq.all;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
-import com.kingsrook.qbits.webhooks.actions.WebhookEventTypeCustomizerInterface;
-import com.kingsrook.qbits.webhooks.model.WebhookEventContent;
+import com.kingsrook.qbits.webhooks.events.WebhookEvent;
+import com.kingsrook.qbits.webhooks.registry.WebhookPayloadCustomizerInterface;
 import com.kingsrook.qqq.backend.core.model.data.QRecord;
-import com.kingsrook.qqq.backend.core.utils.JsonUtils;
 
-/** Builds a self-contained demo payload without requiring a separate public API definition. */
-public class DemoOrderWebhookContent implements WebhookEventTypeCustomizerInterface
+/** Shapes the demo order payload's data without requiring a separate public API definition. */
+public class DemoOrderWebhookContent implements WebhookPayloadCustomizerInterface
 {
    @Override
-   public WebhookEventContent buildEventContent(QRecord record, String eventType, String apiName, String apiVersion)
+   public void customizeData(WebhookEvent event, QRecord subscription, Map<String, Object> data)
    {
-      Map<String, Object> body = new LinkedHashMap<>();
-      body.put("eventType", eventType);
-      body.put("orderNo", record.getValueString("orderNo"));
-      body.put("orderId", record.getValueInteger("id"));
-      return new WebhookEventContent().withPostBody(JsonUtils.toJson(body));
+      QRecord record = event.getRecord();
+      data.clear();
+      data.put("eventType", event.getEventTypeName());
+      if(record != null)
+      {
+         data.put("orderNo", record.getValueString("orderNo"));
+         data.put("orderId", record.getValueInteger("id"));
+      }
    }
 }

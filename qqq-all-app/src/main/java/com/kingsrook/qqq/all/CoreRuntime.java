@@ -9,7 +9,6 @@ package com.kingsrook.qqq.all;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.file.Path;
-import com.kingsrook.qbits.webhooks.actions.WebhookSubscriptionsHelper;
 import com.kingsrook.qqq.backend.core.context.QContext;
 import com.kingsrook.qqq.backend.core.model.session.QSystemUserSession;
 import com.kingsrook.qqq.middleware.javalin.QApplicationLauncher;
@@ -65,7 +64,6 @@ final class CoreRuntime implements AutoCloseable
          QContext.init(launcher.getQInstance(), new QSystemUserSession());
          try
          {
-            WebhookSubscriptionsHelper.clearMemoizations();
             if(EnterpriseFeatures.isEnabled())
             {
                EnterpriseAssistant.reconcileAtStartup(launcher.getQInstance());

@@ -30,13 +30,13 @@ class CoreQBitsTest
       Set<String> artifacts = instance.getQBits().values().stream()
          .map(qbit -> qbit.getArtifactId()).collect(Collectors.toSet());
       assertTrue(artifacts.containsAll(Set.of("customizable-table-views", "standard-process-trace",
-         "webhooks", "workflows", "qbit-geo-data")));
+         "qbit-webhooks", "workflows", "qbit-geo-data")));
       assertNotNull(instance.getTable("TableView"));
       assertNotNull(instance.getTable("processTrace"));
-      assertNotNull(instance.getTable("webhook"));
+      assertNotNull(instance.getTable("webhooks_endpoint"));
       assertNotNull(instance.getTable("workflow"));
       assertNotNull(instance.getProcess("syncOrder").getProcessTracerCodeReference());
-      assertNotNull(WebhooksRegistry.of(instance).getWebhookEventType("orderStored"));
+      assertNotNull(WebhooksRegistry.of(instance).get("orderStored"));
       assertNotNull(WorkflowsRegistry.of(instance).getWorkflowType("RecordWorkflow"));
       assertNotNull(instance.getTable("address").getField("cityId").getPossibleValueSourceName());
       assertTrue(artifacts.stream().noneMatch("quick-search"::equals));

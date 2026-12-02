@@ -22,24 +22,24 @@ import com.kingsrook.qbits.standardprocesstrace.StandardProcessTraceQBitProducer
 import com.kingsrook.qbits.standardprocesstrace.utils.StandardProcessTracer;
 import com.kingsrook.qbits.webhooks.WebhooksQBitConfig;
 import com.kingsrook.qbits.webhooks.WebhooksQBitProducer;
-import com.kingsrook.qbits.webhooks.model.WebhookEventCategory;
+import com.kingsrook.qbits.webhooks.app.WebhooksApp;
+import com.kingsrook.qbits.webhooks.metadata.WebhooksTables;
+import com.kingsrook.qbits.webhooks.registry.WebhookEventKind;
 import com.kingsrook.qbits.webhooks.registry.WebhookEventType;
 import com.kingsrook.qbits.webhooks.registry.WebhooksRegistry;
 import com.kingsrook.qbits.workflows.WorkflowsQBitConfig;
 import com.kingsrook.qbits.workflows.WorkflowsQBitProducer;
 import com.kingsrook.qqq.backend.core.exceptions.QException;
+import com.kingsrook.qqq.backend.core.health.HealthMetaDataProvider;
 import com.kingsrook.qqq.backend.core.instances.QInstanceEnricher;
 import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
+import com.kingsrook.qqq.backend.core.model.metadata.dashboard.QWidgetMetaDataInterface;
 import com.kingsrook.qqq.backend.core.model.metadata.producers.MetaDataCustomizerInterface;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldType;
 import com.kingsrook.qqq.backend.core.model.metadata.qbits.ProvidedOrSuppliedTableConfig;
 import com.kingsrook.qqq.backend.core.model.metadata.tables.QTableMetaData;
-import com.kingsrook.qqq.backend.core.model.metadata.processes.QBackendStepMetaData;
-import com.kingsrook.qqq.backend.core.model.metadata.processes.QFrontendStepMetaData;
-import com.kingsrook.qqq.backend.core.model.metadata.processes.QProcessMetaData;
-import com.kingsrook.qqq.backend.core.model.metadata.processes.QStepMetaData;
 import com.kingsrook.qqq.backend.core.model.metadata.possiblevalues.QPossibleValue;
 import com.kingsrook.qqq.backend.core.model.metadata.possiblevalues.QPossibleValueSource;
 import com.kingsrook.qqq.backend.core.model.metadata.possiblevalues.QPossibleValueSourceType;
@@ -107,17 +107,22 @@ final class DemoQBits
          .produce(instance).addSelfToInstance(instance);
       instance.getProcess("syncOrder").setProcessTracerCodeReference(new QCodeReference(StandardProcessTracer.class));
 
+      ///////////////////////////////////////////////////////////////////////
+      // qbit-webhooks 1.x: signed, SSRF-safe delivery. The demo receiver is //
+      // plain http on loopback, so plain http is allowed here and the      //
+      // seeded endpoint allowlists 127.0.0.1 (DemoQBitData).               //
+      ///////////////////////////////////////////////////////////////////////
       new WebhooksQBitProducer()
-         .withQBitConfig(new WebhooksQBitConfig().withDefaultBackendNameForTables(backendName)
+         .withQBitConfig(new WebhooksQBitConfig().withBackendName(backendName)
             .withSchedulerName("demoScheduler")
+            .withSourceName("qqq-all")
+            .withAllowPlainHttp(true)
             .withTableMetaDataCustomizer(tableCustomizer))
-         .produce(instance).addSelfToInstance(instance);
-      WebhooksRegistry.ofOrWithNew(instance).registerWebhookEventType(new WebhookEventType()
+         .produce(instance);
+      WebhooksRegistry.of(instance).register(new WebhookEventType()
          .withName("orderStored").withLabel("Order Stored")
-         .withCategory(WebhookEventCategory.STORE).withTableName("order")
+         .withKind(WebhookEventKind.TABLE_STORE).withTableName("order")
          .withCustomizer(new QCodeReference(DemoOrderWebhookContent.class)));
-
-      moveTestEventFormAfterPreview(instance);
 
       new WorkflowsQBitProducer()
          .withQBitConfig(new WorkflowsQBitConfig().withTableMetaDataCustomizer(tableCustomizer))
@@ -126,25 +131,14 @@ final class DemoQBits
       new GeoDataQBitProducer()
          .withConfig(new GeoDataQBitConfig().withBackendName(backendName).withTableNamePrefix("shipping"))
          .produce(instance, "shipping-geo");
-      instance.addTable(new QTableMetaData().withName("shipping_country").withLabel("Country")
-         .withBackendName(backendName).withPrimaryKeyField("id")
-         .withField(new QFieldMetaData("id", QFieldType.INTEGER))
-         .withField(new QFieldMetaData("name", QFieldType.STRING))
-         .withField(new QFieldMetaData("alpha2Code", QFieldType.STRING).withBackendName("alpha2_code")));
-      instance.addTable(new QTableMetaData().withName("shipping_stateProvince").withLabel("State Province")
-         .withBackendName(backendName).withPrimaryKeyField("id")
-         .withField(new QFieldMetaData("id", QFieldType.INTEGER))
-         .withField(new QFieldMetaData("name", QFieldType.STRING))
-         .withField(new QFieldMetaData("countryId", QFieldType.INTEGER).withBackendName("country_id")
-            .withPossibleValueSourceName("shipping_country")));
-      instance.addTable(new QTableMetaData().withName("shipping_city").withLabel("City")
-         .withBackendName(backendName).withPrimaryKeyField("id")
-         .withField(new QFieldMetaData("id", QFieldType.INTEGER))
-         .withField(new QFieldMetaData("name", QFieldType.STRING))
-         .withField(new QFieldMetaData("stateProvinceId", QFieldType.INTEGER).withBackendName("state_province_id")
-            .withPossibleValueSourceName("shipping_stateProvince"))
-         .withField(new QFieldMetaData("latitude", QFieldType.DECIMAL))
-         .withField(new QFieldMetaData("longitude", QFieldType.DECIMAL)));
+      //////////////////////////////////////////////////////////////////////
+      // qbit-geo-data 0.2+ produces shipping_country, _stateProvince and   //
+      // _city itself; give their multi-word fields snake_case columns     //
+      //////////////////////////////////////////////////////////////////////
+      for(String geoTable : List.of("shipping_country", "shipping_stateProvince", "shipping_city"))
+      {
+         QInstanceEnricher.setInferredFieldBackendNames(instance.getTable(geoTable));
+      }
       instance.addTable(new QTableMetaData().withName("address").withLabel("Address")
          .withBackendName(backendName).withPrimaryKeyField("id")
          .withField(new QFieldMetaData("id", QFieldType.INTEGER))
@@ -201,24 +195,18 @@ final class DemoQBits
 
 
    /**
-    * qbit-webhooks 0.x puts SendTestEventToWebhook's input form before the
-    * preview step, so the records chosen at init are lost and the run fails
-    * with "No records were selected" (QRun-IO/qqq#1361; fixed on qbit-webhooks
-    * fix/test-event-records). Until a release carries it, move the form after
-    * the first backend step here.
+    * qbit-webhooks 1.0.0-RC.8 guards its webhooksHealth widget with the read
+    * permission of QQQ's central health_check table. Without the central
+    * health tables (only the enterprise profile defines them) that table is
+    * missing, and core's PermissionsHelper.getAllAvailablePermissions fails
+    * with a NullPointerException. Guard the widget with the qbit's own rules.
     */
-   static void moveTestEventFormAfterPreview(QInstance instance)
+   static void guardWebhooksHealthWidget(QInstance instance)
    {
-      QProcessMetaData process = instance.getProcess("SendTestEventToWebhook");
-      if(process == null || process.getStepList() == null || process.getStepList().size() < 2)
+      QWidgetMetaDataInterface widget = instance.getWidget(WebhooksApp.HEALTH_WIDGET);
+      if(widget != null && instance.getTable(HealthMetaDataProvider.CHECK_TABLE) == null)
       {
-         return;
-      }
-      List<QStepMetaData> steps = process.getStepList();
-      if(steps.get(0) instanceof QFrontendStepMetaData form && "input".equals(form.getName()) && steps.get(1) instanceof QBackendStepMetaData)
-      {
-         steps.remove(0);
-         steps.add(1, form);
+         widget.setPermissionRules(WebhooksTables.permissionRules());
       }
    }
 }
