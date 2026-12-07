@@ -22,18 +22,14 @@ import com.kingsrook.qbits.standardprocesstrace.StandardProcessTraceQBitProducer
 import com.kingsrook.qbits.standardprocesstrace.utils.StandardProcessTracer;
 import com.kingsrook.qbits.webhooks.WebhooksQBitConfig;
 import com.kingsrook.qbits.webhooks.WebhooksQBitProducer;
-import com.kingsrook.qbits.webhooks.app.WebhooksApp;
-import com.kingsrook.qbits.webhooks.metadata.WebhooksTables;
 import com.kingsrook.qbits.webhooks.registry.WebhookEventKind;
 import com.kingsrook.qbits.webhooks.registry.WebhookEventType;
 import com.kingsrook.qbits.webhooks.registry.WebhooksRegistry;
 import com.kingsrook.qbits.workflows.WorkflowsQBitConfig;
 import com.kingsrook.qbits.workflows.WorkflowsQBitProducer;
 import com.kingsrook.qqq.backend.core.exceptions.QException;
-import com.kingsrook.qqq.backend.core.health.HealthMetaDataProvider;
 import com.kingsrook.qqq.backend.core.instances.QInstanceEnricher;
 import com.kingsrook.qqq.backend.core.model.metadata.QInstance;
-import com.kingsrook.qqq.backend.core.model.metadata.dashboard.QWidgetMetaDataInterface;
 import com.kingsrook.qqq.backend.core.model.metadata.producers.MetaDataCustomizerInterface;
 import com.kingsrook.qqq.backend.core.model.metadata.code.QCodeReference;
 import com.kingsrook.qqq.backend.core.model.metadata.fields.QFieldMetaData;
@@ -191,22 +187,5 @@ final class DemoQBits
             }
             return table;
          })).produce(instance, "demo-import");
-   }
-
-
-   /**
-    * qbit-webhooks 1.0.0-RC.8 guards its webhooksHealth widget with the read
-    * permission of QQQ's central health_check table. Without the central
-    * health tables (only the enterprise profile defines them) that table is
-    * missing, and core's PermissionsHelper.getAllAvailablePermissions fails
-    * with a NullPointerException. Guard the widget with the qbit's own rules.
-    */
-   static void guardWebhooksHealthWidget(QInstance instance)
-   {
-      QWidgetMetaDataInterface widget = instance.getWidget(WebhooksApp.HEALTH_WIDGET);
-      if(widget != null && instance.getTable(HealthMetaDataProvider.CHECK_TABLE) == null)
-      {
-         widget.setPermissionRules(WebhooksTables.permissionRules());
-      }
    }
 }
