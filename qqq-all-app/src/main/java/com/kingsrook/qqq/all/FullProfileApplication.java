@@ -74,7 +74,6 @@ final class FullProfileApplication extends AbstractQQQApplication
       addEsb(instance);
       DemoQBits.addCore(instance, "postgres");
       DemoQBits.addFull(instance, settings);
-      DemoQBits.guardWebhooksHealthWidget(instance);
       // OIDC and ESB sessions use string user IDs, unlike the qbit's default integer user ID.
       instance.getTable("processTrace").getField("userId").setType(QFieldType.STRING);
       DemoUsers.protectAdminResources(instance);

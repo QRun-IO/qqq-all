@@ -17,18 +17,18 @@
    <description>One tested version set for QQQ, the ESB, the Next dashboard, the included qBits, JDBC drivers, and broker clients.</description>
 
    <properties>
-      <qqq.version>4.1.0-RC.40</qqq.version>
+      <qqq.version>4.1.0-RC.41</qqq.version>
       <qqq-frontend-next.version>1.0.0-RC.45</qqq-frontend-next.version>
-      <!-- Not served by qqq-all; qbit-workflows brings it in at compile scope, so pin the wave's release. -->
+      <!-- Optional dashboard candidate; pinned to the wave's release. -->
       <qqq-frontend-material-dashboard.version>0.42.0-RC.3</qqq-frontend-material-dashboard.version>
 
-      <!-- qBits: unified QQQ 4.1.0-RC.40 wave release candidates (qbit-build-parent 2.3.0-RC.1). -->
+      <!-- qBits: unified QQQ 4.1.0-RC.41 wave release candidates (qbit-build-parent 2.3.0-RC.2). -->
       <qbit-quick-search.version>1.1.0-RC.18</qbit-quick-search.version>
       <qbit-user-role-permissions.version>0.33.0-RC.3</qbit-user-role-permissions.version>
       <qbit-customizable-table-views.version>0.5.0-RC.3</qbit-customizable-table-views.version>
       <qbit-standard-process-trace.version>0.3.0-RC.4</qbit-standard-process-trace.version>
-      <qbit-webhooks.version>1.0.0-RC.8</qbit-webhooks.version>
-      <qbit-workflows.version>0.114.0-RC.2</qbit-workflows.version>
+      <qbit-webhooks.version>1.0.0-RC.9</qbit-webhooks.version>
+      <qbit-workflows.version>0.114.0-RC.4</qbit-workflows.version>
       <qbit-geo-data.version>0.3.0-RC.3</qbit-geo-data.version>
       <qbit-sftp-data-integration.version>0.6.0-RC.2</qbit-sftp-data-integration.version>
 
