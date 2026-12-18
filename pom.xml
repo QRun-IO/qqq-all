@@ -43,7 +43,7 @@
 
    <properties>
       <!-- qqq-all versions track QQQ versions. -->
-      <revision>4.1.0-SNAPSHOT</revision>
+      <revision>4.3.0-RC.1</revision>
 
       <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
       <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
@@ -106,7 +106,7 @@
    </profiles>
 
    <repositories>
-      <!-- QQQ 4.1.0 release candidates, qqq-frontend-next, and the qBit RCs are published here until 4.1 ships. -->
+      <!-- Repository for first-party candidate dependencies. -->
       <repository>
          <id>qrun-io-gitea</id>
          <name>QRun-IO Gitea Maven Packages</name>

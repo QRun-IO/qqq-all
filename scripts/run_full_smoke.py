@@ -113,6 +113,12 @@ def main():
             if started["exit_code"] != 0:
                 raise AssertionError("full Compose stack did not become healthy")
             prepare_sftp_import_directory(command, environment, values.get("SFTP_USER", "qqq"))
+            if os.environ.get("QQQ_ALL_VERIFY_SIGN_OUT") == "true":
+                from logout_probe import check_logout
+                check_logout(
+                    f"http://127.0.0.1:{values['QQQ_ALL_PORT']}",
+                    f"http://keycloak.localhost:{values['KEYCLOAK_PORT']}/realms/qqq-all",
+                )
             check_full(
                 f"http://127.0.0.1:{values['QQQ_ALL_PORT']}",
                 f"http://keycloak.localhost:{values['KEYCLOAK_PORT']}/realms/qqq-all",

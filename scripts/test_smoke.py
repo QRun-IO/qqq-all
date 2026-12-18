@@ -21,6 +21,7 @@ from pathlib import Path
 from unittest import mock
 
 from smoke import SmokeClient, check_artemis_round_trip, check_core, check_rabbitmq, check_tables, check_runtime_features, CORE_TABLES
+import run_core_smoke
 import run_full_smoke
 from run_full_smoke import ROOT
 
@@ -144,6 +145,17 @@ class SmokeTest(unittest.TestCase):
         client.form.side_effect = [{"processUUID": "calc-1", "nextStep": "input"}, {"values": {"totalCents": 3749}}]
         with self.assertRaisesRegex(AssertionError, "incorrect total"):
             check_runtime_features(client)
+
+    def test_jar_exit_during_final_health_request(self):
+        client = mock.Mock()
+        client.json.side_effect = OSError("connection refused")
+        process = mock.Mock()
+        process.poll.side_effect = [None, 1]
+        with mock.patch.object(run_core_smoke, "time") as clock:
+            clock.monotonic.side_effect = [0, 0, 1.2]
+            with self.assertRaisesRegex(AssertionError, "packaged app exited"):
+                run_core_smoke.await_health(client, process, 1)
+        client.json.assert_called_once_with("/health")
 
     def test_core_runner_fails_promptly_when_jar_exits(self):
         with tempfile.TemporaryDirectory() as directory:

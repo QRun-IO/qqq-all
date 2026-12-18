@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -16,7 +17,7 @@ IMAGE = "ghcr.io/qrun-io/qqq-all@sha256:" + "a" * 64
 class ReleaseBundleTest(unittest.TestCase):
     def test_bundle_uses_digest_and_keeps_full_profile_infra_without_app_build(self):
         with tempfile.TemporaryDirectory() as directory:
-            result = subprocess.run(["python3", str(ROOT / "scripts/release_bundle.py"),
+            result = subprocess.run([sys.executable, str(ROOT / "scripts/release_bundle.py"),
                                      "--root", str(ROOT), "--version", "4.1.0-RC.1",
                                      "--sha", "b" * 40, "--image", IMAGE, "--output", directory],
                                     capture_output=True, text=True)
@@ -44,7 +45,10 @@ class ReleaseBundleTest(unittest.TestCase):
             original_result = subprocess.run(["docker", "compose", "--env-file", ".env.example", "--profile", "*",
                                               "-f", "compose.yaml", "config", "--format", "json"],
                                              cwd=ROOT, env=environment, capture_output=True, text=True, check=True)
-            original = json.loads(original_result.stdout.replace(str(ROOT.resolve()), str(root.resolve())))
+            # Compose emits JSON-escaped absolute paths, including Windows backslashes.
+            source_path = json.dumps(str(ROOT.absolute()), ensure_ascii=False)[1:-1]
+            bundle_path = json.dumps(str(root.absolute()), ensure_ascii=False)[1:-1]
+            original = json.loads(original_result.stdout.replace(source_path, bundle_path))
             for name, service in original["services"].items():
                 if name in ("app-core", "app-full"):
                     service.pop("build")
@@ -67,10 +71,13 @@ class ReleaseBundleTest(unittest.TestCase):
 
     def test_bundle_rejects_mutable_image_and_unapproved_version(self):
         with tempfile.TemporaryDirectory() as directory:
-            for version, image in (("4.1.0-RC.2", IMAGE), ("4.1.0-RC.1", "ghcr.io/qrun-io/qqq-all:develop"),
-                                   ("4.1.0", "ghcr.io/other/qqq-all@sha256:" + "a" * 64)):
-                result = subprocess.run(["python3", str(ROOT / "scripts/release_bundle.py"),
+            for version, image, reason in (
+                    ("4.1.0-RC.2", IMAGE, "limited to 4.1.0"),
+                    ("4.1.0-RC.1", "ghcr.io/qrun-io/qqq-all:develop", "must be the qqq-all GHCR digest"),
+                    ("4.1.0", "ghcr.io/other/qqq-all@sha256:" + "a" * 64, "must be the qqq-all GHCR digest")):
+                result = subprocess.run([sys.executable, str(ROOT / "scripts/release_bundle.py"),
                                          "--root", str(ROOT), "--version", version, "--sha", "b" * 40,
                                          "--image", image, "--output", directory], capture_output=True, text=True)
                 self.assertNotEqual(0, result.returncode)
+                self.assertIn(reason, result.stderr)
             self.assertEqual([], list(Path(directory).iterdir()))

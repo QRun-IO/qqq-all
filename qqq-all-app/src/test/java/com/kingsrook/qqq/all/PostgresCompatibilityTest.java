@@ -11,6 +11,9 @@ import java.sql.DriverManager;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import com.kingsrook.qbits.quicksearch.QuickSearchRuntime;
+import com.kingsrook.qbits.quicksearch.config.QuickSearchConfigPrimer;
+import com.kingsrook.qbits.quicksearch.config.QuickSearchTombstones;
 import com.kingsrook.qqq.backend.core.actions.tables.GetAction;
 import com.kingsrook.qqq.backend.core.actions.tables.InsertAction;
 import com.kingsrook.qqq.backend.core.actions.tables.UpdateAction;
@@ -35,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Opt-in native PostgreSQL oracle; owns only its uniquely named table. */
+/** Opt-in native PostgreSQL oracle; owns only its uniquely named schema. */
 @EnabledIfEnvironmentVariable(named = "QQQ_ALL_TEST_POSTGRES_PORT", matches = "[0-9]+")
 @Timeout(30)
 class PostgresCompatibilityTest
@@ -54,6 +57,28 @@ class PostgresCompatibilityTest
       environment.put("QQQ_ALL_POSTGRES_PASSWORD", System.getenv("QQQ_ALL_TEST_POSTGRES_PASSWORD"));
       var instance = new FullProfileApplication(directory, FullProfileSettings.from(environment)).defineQInstance();
       var backend = (RDBMSBackendMetaData) instance.getBackend("postgres");
+      String schema = "compat_" + UUID.randomUUID().toString().replace("-", "");
+      String url = ConnectionManager.getJdbcUrl(backend);
+      try(var admin = DriverManager.getConnection(url, backend.getUsername(), backend.getPassword());
+          var ddl = admin.createStatement())
+      {
+         ddl.execute("CREATE SCHEMA " + schema);
+         try
+         {
+            backend.setJdbcUrl(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema);
+            DemoQBitData.ensurePostgresSchema(instance);
+            checkNativeStrategy(instance, backend);
+         }
+         finally
+         {
+            ddl.execute("DROP SCHEMA " + schema + " CASCADE");
+         }
+      }
+   }
+
+   private static void checkNativeStrategy(com.kingsrook.qqq.backend.core.model.metadata.QInstance instance,
+      RDBMSBackendMetaData backend) throws Exception
+   {
       String table = "compat_" + UUID.randomUUID().toString().replace("-", "");
       instance.addTable(new QTableMetaData().withName("compatibility").withBackendName("postgres")
          .withBackendDetails(new RDBMSTableBackendDetails().withTableName(table)).withPrimaryKeyField("id")
@@ -71,6 +96,7 @@ class PostgresCompatibilityTest
          try
          {
             QContext.init(instance, new QSystemUserSession());
+            checkQuickSearchConfig(statement);
             var empty = new InsertAction().execute(new InsertInput("compatibilityDefault").withRecords(List.of(new QRecord()))).getRecords().getFirst();
             assertNotNull(empty.getValueInteger("id"));
             Instant timestamp = Instant.parse("2026-09-25T12:34:56Z");
@@ -97,5 +123,30 @@ class PostgresCompatibilityTest
       {
          QContext.init(previous);
       }
+   }
+
+   private static void checkQuickSearchConfig(java.sql.Statement statement) throws Exception
+   {
+      var primer = new QuickSearchConfigPrimer(QuickSearchRuntime.getOrThrow());
+      primer.prime();
+      primer.prime();
+      try(var rows = statement.executeQuery("SELECT count(*) FROM quick_search_index WHERE table_name = 'customer'"))
+      {
+         assertTrue(rows.next());
+         assertEquals(1, rows.getInt(1));
+      }
+      QuickSearchTombstones.add("customer", "email", "test removal");
+      QuickSearchTombstones.add("customer", "email", "test removal");
+      assertTrue(QuickSearchTombstones.exists("customer", "email"));
+      try(var rows = statement.executeQuery("SELECT create_date, modify_date FROM quick_search_config_tombstone "
+         + "WHERE table_name = 'customer' AND field_name = 'email'"))
+      {
+         assertTrue(rows.next());
+         assertNotNull(rows.getTimestamp(1));
+         assertNotNull(rows.getTimestamp(2));
+         assertFalse(rows.next());
+      }
+      QuickSearchTombstones.remove("customer", "email");
+      assertFalse(QuickSearchTombstones.exists("customer", "email"));
    }
 }

@@ -1,6 +1,46 @@
-# 4.1.0 release preparation
+# QQQ All release preparation
 
-This procedure prepares a release; this repository currently remains on `4.1.0-SNAPSHOT`. The GitHub manual release workflow (GHCR image plus Compose bundle, via the retired qqq-orb) was removed with the move to Gitea CI; `develop` images now publish to `git.kof22.com/qrun-io/qqq-all`. A versioned release path on Gitea is not defined yet.
+## Local verification for 4.3.0-RC.1
+
+This candidate is for local verification. It has no approved publication path. The historical 4.1 procedure below refers to retired automation. Neither that procedure nor an earlier frontend exception approves the 4.3 candidate.
+
+Run from the repository root with Java 21, Maven, Python 3 and the candidate artifacts available through an isolated Maven mirror. The included checks read local files. The Maven build needs a settings file that routes dependency requests to the prepared mirror.
+
+```sh
+python3 scripts/verify_candidate.py
+mvn -B -ntp -C -s "$CANDIDATE_SETTINGS" -gs "$CANDIDATE_SETTINGS" -Dmaven.repo.local="$EMPTY_REPOSITORY" verify
+python3 scripts/verify_candidate.py --built
+python3 -m unittest discover -s scripts -p 'test_*.py'
+```
+
+Set `EMPTY_REPOSITORY` to a new directory. Keep version overrides out of the build. The source and flattened parent must both declare `4.3.0-RC.1`. The reference application tests also use PostgreSQL and messaging services when configured. Record any skipped tests.
+
+Review [the candidate versions](../scripts/candidate-4.3.json) alongside the parent, BOM and application descriptors. The first check verifies managed and first-party application dependencies. The second also checks generated descriptors and the first-party Maven metadata inside the application JAR. The Guava pin is specific to `com.google.guava:guava:33.7.2-jre`. These checks verify coordinates. Compare artifact digests separately against the reviewed build outputs.
+
+For a downstream check, stage only the flattened QQQ All parent and BOM alongside the candidate dependencies. From an unrelated application with a new local Maven repository, import `com.kingsrook.qqq:qqq-all-bom:4.3.0-RC.1` and compile without direct versions on the managed libraries. For full-profile acceptance, enable `QQQ_ALL_VERIFY_SIGN_OUT=true` in the private smoke environment and confirm both application and identity provider sign-out.
+
+The Maven publication profile and Python release gate retain their 4.1 allowlists. Gitea development images are separate from versioned releases. A future release needs a reviewed Gitea workflow, approved coordinates, connected checks, verified release artifacts and owner authorization.
+
+## Manual Gitea verification
+
+The [candidate verification workflow](../.gitea/workflows/verify-candidate.yaml) runs only by manual dispatch on `develop`, `main` or `release/4.3`. It requests read access to source and packages. The runner needs to resolve the pinned Maven image, the checksum-pinned tools, the Maven proxy and the candidate dependencies through the QRun-IO registry. If a candidate is missing, resolve its publication and authorization separately. Do not substitute an older version.
+
+The job checks the source revision, the Python suite and the Maven reactor. It requires an effective POM and a dependency tree for each of the four modules. Snapshot dependencies fail verification. It validates the aggregate CycloneDX 1.6 inventory and compares first-party entries with the JAR metadata. The job prints the SHA-256 digests for the parent, BOM, application POM and application JAR. The BOM test module opts out of distribution. The packaged application must pass the Core HTTP smoke check. A clean offline rebuild must then reproduce the same four digests on that runner.
+
+The manual job runs without a Docker daemon. The PostgreSQL and live broker cases require configured services and run separately. Record those results and the full-profile sign-out results for the reviewed source before accepting a release. The job keeps its evidence files in temporary storage and logs a summary. It does not upload assets, change tags, create a draft or publish packages. The existing push workflow is separate and retains its development image behavior.
+
+### Release workflow review
+
+Use the shared `KofTwentyTwo/ci-workflows/.gitea/workflows/release-qqq-all.yaml` only after review of a specific immutable revision. The manual job does not replace the protected tag workflow. Before enabling a caller, confirm the following.
+
+- A protected version tag identifies the reviewed commit on an eligible branch. Its version agrees with both source and BOM. The tag workflow must never silently substitute a different release version.
+- The release path verifies the same dependencies and build outputs, checks destination availability before writes, and produces signed provenance for the distributed assets. Review release notes for the exact version.
+- The approved distribution scope covers the actual Maven artifacts. Decide separately how to publish the container image and Compose bundle. The old 4.1 Central and bundle guards still reject 4.3.
+- Obtain authorization for remote changes, including drafts. In the reviewed shared workflow, disabling release publication still creates or updates a remote draft and uploads assets.
+
+## Historical 4.1.0 procedure
+
+This procedure was written for the `4.1.0-SNAPSHOT` branch. The GitHub manual release workflow (GHCR image plus Compose bundle, via the retired qqq-orb) was removed with the move to Gitea CI; `develop` images now publish to `git.kof22.com/qrun-io/qqq-all`. A versioned release path on Gitea is not defined yet.
 
 ## Exact coordinated RC under QQQ #921
 

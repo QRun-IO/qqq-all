@@ -2,7 +2,7 @@
 
 A runnable reference app for QQQ 4.1 with two profiles: `core` uses local storage and embedded Artemis; `full` adds external storage, RabbitMQ, OpenSearch quick search, Keycloak, Mailpit, and the included qbits. It is a local demo under construction while QQQ 4.1 finishes. See the [design](docs/design.md), [plan](docs/plan.md), and [epic #1](https://github.com/QRun-IO/qqq-all/issues/1).
 
-The stack pins the unified QQQ **4.1.0-RC.41** release-candidate wave: Next **1.0.0-RC.45** and a release candidate of every included qbit, with no snapshot dependencies (resolved from the QRun-IO Gitea Maven registry the parent `pom.xml` declares). The owner approved the earlier Next RC8 carrying its documented Firefox/WebKit/tablet failures, report/query and input parity gaps, sub-path hosting, real Google Drive verification, and visual-approval limitations. These remain open; passing qqq-all HTTP smoke checks do not establish browser parity or GA acceptance. See the [RC8 scope and approval](docs/release.md#next-rc8-integration).
+This local **QQQ 4.3.0-RC.1** candidate uses Next **1.0.0-RC.45** and the [tested QBit versions](scripts/candidate-4.3.json). It requires the staged candidate artifacts. The owner approved the earlier Next RC8 carrying its documented Firefox/WebKit/tablet failures, report/query and input parity gaps, sub-path hosting, real Google Drive verification, and visual-approval limitations. These remain open; passing qqq-all HTTP smoke checks do not establish browser parity or GA acceptance. See the [RC8 scope and approval](docs/release.md#next-rc8-integration).
 
 ## Quick start
 
@@ -43,7 +43,7 @@ To stop the full stack, run `docker compose --profile full down`. Add `--volumes
 
 CI runs [.gitea/workflows/build.yaml](.gitea/workflows/build.yaml) through the shared `KofTwentyTwo/ci-workflows` container workflow: script unit tests, `mvn verify`, and the packaged core HTTP smoke check on every push, then the image build and Trivy scan. Pushes to `develop` publish `git.kof22.com/qrun-io/qqq-all` (`ci-<sha>-run-<n>` and `develop`). The full Compose smoke check runs locally with `python3 scripts/run_full_smoke.py`.
 
-The [4.1.0 release procedure](docs/release.md) describes the separate Maven parent/BOM publication path. The GitHub release workflow that called the retired qqq-orb was removed; a versioned release path on Gitea is not defined yet.
+See [local 4.3 verification](docs/release.md#local-verification-for-430-rc1). Versioned Gitea publication remains pending review.
 
 ## Contributing and license
 

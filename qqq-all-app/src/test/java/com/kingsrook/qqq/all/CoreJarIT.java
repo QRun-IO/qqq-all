@@ -11,6 +11,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -98,6 +99,7 @@ class CoreJarIT
             process.destroyForcibly();
             process.waitFor();
          }
+         deleteProcessLog(log);
       }
    }
 
@@ -151,6 +153,29 @@ class CoreJarIT
          {
             process.destroyForcibly();
             assertTrue(process.waitFor(5, TimeUnit.SECONDS), "Owned packaged process must stop");
+         }
+         deleteProcessLog(log);
+      }
+   }
+
+   /** Windows may briefly retain the redirected log handle after the child exits. */
+   private static void deleteProcessLog(Path log) throws java.io.IOException, InterruptedException
+   {
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+      while(true)
+      {
+         try
+         {
+            Files.deleteIfExists(log);
+            return;
+         }
+         catch(FileSystemException e)
+         {
+            if(!System.getProperty("os.name").startsWith("Windows") || System.nanoTime() >= deadline)
+            {
+               throw e;
+            }
+            Thread.sleep(50);
          }
       }
    }

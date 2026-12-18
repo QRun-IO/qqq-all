@@ -313,6 +313,7 @@ def oidc_login(client, keycloak_url, username, password):
     except (OSError, KeyError, ValueError, urllib.error.HTTPError) as error:
         raise AssertionError("OIDC login did not complete") from None
     print(f"OIDC {username} login: OK")
+    return browser, browser_cookies
 
 
 def http_query_index(search_url, index_name, query):

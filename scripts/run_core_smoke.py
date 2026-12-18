@@ -21,16 +21,17 @@ def free_port():
 
 def await_health(client, process, timeout):
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
+    while True:
         if process.poll() is not None:
             raise AssertionError("packaged app exited before becoming healthy")
+        if time.monotonic() >= deadline:
+            raise AssertionError("timed out waiting for packaged app health")
         try:
             if client.json("/health").get("status") == "UP":
                 return
         except (AssertionError, OSError, ValueError):
             pass
         time.sleep(0.1)
-    raise AssertionError("timed out waiting for packaged app health")
 
 
 def main():

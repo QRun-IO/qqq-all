@@ -1,0 +1,88 @@
+name: QQQ All candidate verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/4.3'
+    runs-on: container-build
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: read
+    container:
+      image: maven:3.9.11-eclipse-temurin-21@sha256:6fdc855a6ed81d288ca7ca37ac6ff5e9308b612485c0801d70b25a858c83d237
+    env:
+      HOME: /tmp
+      MAVEN_OPTS: -Duser.home=/tmp
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: builtin:checkout
+        with:
+          persist-credentials: false
+      - name: Confirm checkout and configure read-only Maven access
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+          cat > /tmp/candidate-settings.xml <<'XML'
+          <settings>
+            <mirrors>
+              <mirror><id>kof22-maven-proxy</id><mirrorOf>central</mirrorOf><url>https://maven.kof22.com/maven2/</url></mirror>
+            </mirrors>
+            <servers>
+              <server><id>qrun-io-gitea</id><username>${env.GITHUB_ACTOR}</username><password>${env.PACKAGES_TOKEN}</password></server>
+            </servers>
+          </settings>
+          XML
+      - name: Install checksum-pinned verification tools
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/python/bin
+          curl -fsSLo /tmp/python.tgz https://github.com/astral-sh/python-build-standalone/releases/download/20261013/cpython-3.12.15%2B20261013-x86_64-unknown-linux-gnu-install_only.tar.gz
+          echo '5d546fc004fc2435fa142eb8f42ed8de5eb4725963dc22f7e6671014a80eb560  /tmp/python.tgz' | sha256sum -c -
+          tar -xzf /tmp/python.tgz -C /tmp/python --strip-components=1
+          curl -fsSLo /tmp/python/bin/docker-compose https://github.com/docker/compose/releases/download/v5.6.1/docker-compose-linux-x86_64
+          echo '47737f4236e6d3ccea7291995203f8f018058783b4c3a9469119811a0b5db8c0  /tmp/python/bin/docker-compose' | sha256sum -c -
+          # The shim receives its own positional parameters at runtime.
+          # shellcheck disable=SC2016
+          printf '%s\n' '#!/bin/sh' '[ "$1" = compose ] || exit 1' 'shift' 'exec docker-compose "$@"' > /tmp/python/bin/docker
+          curl -fsSLo /tmp/python/bin/cyclonedx https://github.com/CycloneDX/cyclonedx-cli/releases/download/v0.33.1/cyclonedx-linux-x64
+          echo 'bfc8b2538da86fe239bc53658bbb63c1c8c510a293c1e6891aa5bea5d3c58746  /tmp/python/bin/cyclonedx' | sha256sum -c -
+          chmod +x /tmp/python/bin/{docker,docker-compose,cyclonedx}
+      - name: Check candidate pins and script contracts
+        run: |
+          set -euo pipefail
+          export PATH="/tmp/python/bin:$PATH"
+          python3 scripts/verify_candidate.py
+          python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Verify reactor, dependency trees and CycloneDX inventory
+        env:
+          PACKAGES_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export PATH="/tmp/python/bin:$PATH"
+          [[ $SOURCE_DATE_EPOCH =~ ^[0-9]+$ ]]
+          mkdir /tmp/candidate-repo
+          args=(-B -ntp -C -s /tmp/candidate-settings.xml -Dmaven.repo.local=/tmp/candidate-repo "-Dproject.build.outputTimestamp=$SOURCE_DATE_EPOCH")
+          mvn "${args[@]}" clean verify org.apache.maven.plugins:maven-dependency-plugin:3.11.0:tree -DoutputFile=target/dependency-tree.txt -DappendOutput=false
+          mvn "${args[@]}" org.apache.maven.plugins:maven-help-plugin:3.6.0:effective-pom -Doutput=target/effective-pom.xml \
+            org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom -DschemaVersion=1.6 -DoutputFormat=json -DoutputName=bom -DincludeTestScope=false
+          cyclonedx validate --input-file target/bom.json --input-format json --input-version v1_6 --fail-on-errors
+          python3 scripts/check_rehearsal.py /tmp/first-build.json
+      - name: Smoke the tested JAR and compare a clean offline rebuild
+        run: |
+          set -euo pipefail
+          export PATH="/tmp/python/bin:$PATH"
+          python3 scripts/run_core_smoke.py qqq-all-app/target/qqq-all-app.jar
+          mvn -o -B -ntp -s /tmp/candidate-settings.xml -Dmaven.repo.local=/tmp/candidate-repo \
+            "-Dproject.build.outputTimestamp=$SOURCE_DATE_EPOCH" clean package -DskipTests
+          python3 scripts/check_rehearsal.py /tmp/first-build.json --rebuild
