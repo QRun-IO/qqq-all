@@ -29,6 +29,12 @@ The job checks the source revision, the Python suite and the Maven reactor. It r
 
 The manual job runs without a Docker daemon. The PostgreSQL and live broker cases require configured services and run separately. Record those results and the full-profile sign-out results for the reviewed source before accepting a release. The job keeps its evidence files in temporary storage and logs a summary. It does not upload assets, change tags, create a draft or publish packages. The existing push workflow is separate and retains its development image behavior.
 
+### Optional private staging for 4.3.0-RC.1
+
+The verification job accepts a read-only HTTPS Maven repository containing all 109 first-party inputs in [the input inventory](../scripts/candidate-inputs.sha256). Set the repository secrets `QQQ_STAGE_URL` (the Maven root), `QQQ_STAGE_USER` and `QQQ_STAGE_TOKEN` together. Use a dedicated read-only account and a certificate trusted by the runner. Keep credentials out of URLs. Restrict dispatch to reviewed code on the eligible branches. Leave all three secrets unset to resolve through the normal registry.
+
+The staging step fetches only listed paths, refuses redirects and checks SHA-256 before making a temporary file mirror available to Maven. The staging credentials are scoped to that step. The Central proxy remains configured. With either source, the job checks the resolved first-party POMs and JARs against the same inventory. Treat any change as a new review of the source and artifact digests. The job never publishes the staging files.
+
 ### Release workflow review
 
 Use the shared `KofTwentyTwo/ci-workflows/.gitea/workflows/release-qqq-all.yaml` only after review of a specific immutable revision. The manual job does not replace the protected tag workflow. Before enabling a caller, confirm the following.
